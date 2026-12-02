@@ -228,8 +228,17 @@ namespace PathForge.Controllers
             string combined = ((model.Html ?? "") + "\n" + (model.Css ?? "") + "\n" + (model.Js ?? ""))
                 .ToLowerInvariant();
 
-            int passed = markers.Count(m => combined.Contains(m.ToLowerInvariant()));
+            // Record each marker's pass/fail so the view can show exactly what's missing.
+            var results = markers
+                .Select(m => new { Marker = m, Pass = combined.Contains(m.ToLowerInvariant()) })
+                .ToList();
+
+            int passed = results.Count(r => r.Pass);
             bool allPass = markers.Count == 0 ? true : passed == markers.Count;
+
+            // Pass the per-check breakdown to the Workspace view.
+            TempData["CheckResults"] = string.Join("|",
+                results.Select(r => (r.Pass ? "1" : "0") + ":" + r.Marker));
 
             var submission = await _db.VirtualLabSubmissions
                 .FirstOrDefaultAsync(s => s.VirtualLabId == model.LabId && s.StudentId == userId);
@@ -262,9 +271,13 @@ namespace PathForge.Controllers
             await _db.SaveChangesAsync();
 
             if (allPass)
-                TempData["Success"] = "All checks passed — the lab module is complete.";
+                TempData["Success"] = "All checks passed — the lab module is complete!";
             else
-                TempData["Error"] = $"Saved. {passed} of {markers.Count} checks passed — keep going.";
+            {
+                var missing = results.Where(r => !r.Pass).Select(r => r.Marker).ToList();
+                TempData["Error"] = $"{passed} of {markers.Count} checks passed. " +
+                                    $"Still missing: {string.Join(", ", missing)}";
+            }
 
             return RedirectToAction("Workspace", new { id = model.LabId });
         }
