@@ -135,7 +135,7 @@
         <button type="button" id="lab-run" class="pf-btn pf-btn--ghost pf-btn--sm">Run ▶</button>
       </div>
       <iframe id="lab-frame" class="lab-frame" title="Lab preview"
-              sandbox="allow-scripts"></iframe>
+              sandbox="allow-scripts allow-same-origin"></iframe>
     </div>
   </div>
 
@@ -193,24 +193,39 @@
     var CLOSE = '<' + '/script>';
 
     function buildDoc() {
-      var userJs = jsEl.value || '';
-      var jsBlock =
-        OPEN +
-        'try{' + userJs + '}catch(e){' +
-        'document.body.insertAdjacentHTML("beforeend",' +
-        '"<pre style=\\'color:#d8000f;font-family:monospace\\'>"+e+"</pre>");}' +
-        CLOSE;
+      var userJs  = (jsEl  && jsEl.value)  ? jsEl.value  : '';
+      var userCss = (cssEl && cssEl.value) ? cssEl.value : '';
+      var userHtml= (htmlEl && htmlEl.value)? htmlEl.value: '';
+
+      // Only inject a script block when the student actually wrote JS.
+      // An empty/broken script must never stop the HTML+CSS from rendering.
+      var jsBlock = '';
+      if (userJs.trim().length > 0) {
+        jsBlock =
+          OPEN +
+          'try{' + userJs + '}catch(e){' +
+          'document.body.insertAdjacentHTML("beforeend",' +
+          '"<pre style=\\'color:#d8000f;font-family:monospace\\'>"+e+"</pre>");}' +
+          CLOSE;
+      }
 
       return '<!DOCTYPE html><html><head><meta charset="utf-8">' +
-             '<style>' + (cssEl.value || '') + '</style></head><body>' +
-             (htmlEl.value || '') +
+             '<style>' + userCss + '</style></head><body>' +
+             userHtml +
              jsBlock +
              '</body></html>';
     }
 
     function render() {
-      // srcdoc + sandbox="allow-scripts" keeps lab code isolated from the app.
-      frame.srcdoc = buildDoc();
+      var doc = buildDoc();
+      // Primary: srcdoc. Fallback: write directly into the iframe document
+      // (reliable because the sandbox now allows same-origin).
+      try {
+        frame.srcdoc = doc;
+      } catch (e) {
+        var d = frame.contentWindow.document;
+        d.open(); d.write(doc); d.close();
+      }
     }
 
     var timer;
