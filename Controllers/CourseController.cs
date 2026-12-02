@@ -187,7 +187,7 @@ namespace PathForge.Controllers
 
             var course = await _db.Courses.FindAsync(id);
             if (course == null) return NotFound();
-            if (!CanManageCourse(course)) return Forbid();
+            if (!CanManageCourse(course)) return Denied();
 
             return View(new CourseViewModel
             {
@@ -211,7 +211,7 @@ namespace PathForge.Controllers
 
             var course = await _db.Courses.FindAsync(id);
             if (course == null) return NotFound();
-            if (!CanManageCourse(course)) return Forbid();
+            if (!CanManageCourse(course)) return Denied();
 
             course.Title       = model.Title;
             course.Description = model.Description;
@@ -236,7 +236,7 @@ namespace PathForge.Controllers
 
             var course = await _db.Courses.FindAsync(id);
             if (course == null) return NotFound();
-            if (!CanManageCourse(course)) return Forbid();
+            if (!CanManageCourse(course)) return Denied();
 
             var allowed = new[] { "Draft", "Live", "Archived" };
             if (!allowed.Contains(status)) return BadRequest();
@@ -262,7 +262,7 @@ namespace PathForge.Controllers
                 .FirstOrDefaultAsync(c => c.Id == id);
 
             if (course == null) return NotFound();
-            if (!CanManageCourse(course)) return Forbid();
+            if (!CanManageCourse(course)) return Denied();
 
             _db.Courses.Remove(course);
             await _db.SaveChangesAsync();
@@ -285,7 +285,7 @@ namespace PathForge.Controllers
                 .FirstOrDefaultAsync(c => c.Id == id);
 
             if (course == null) return NotFound();
-            if (!CanManageCourse(course)) return Forbid();
+            if (!CanManageCourse(course)) return Denied();
 
             return View(course);
         }
@@ -299,7 +299,7 @@ namespace PathForge.Controllers
                 return RedirectToAction("Login", "Auth");
 
             var course = await _db.Courses.FindAsync(model.CourseId);
-            if (course == null || !CanManageCourse(course)) return Forbid();
+            if (course == null || !CanManageCourse(course)) return Denied();
 
             int maxOrder = await _db.Modules
                 .Where(m => m.CourseId == model.CourseId)
@@ -334,7 +334,7 @@ namespace PathForge.Controllers
                 .FirstOrDefaultAsync(m => m.Id == moduleId);
 
             if (module == null) return NotFound();
-            if (!CanManageCourse(module.Course)) return Forbid();
+            if (!CanManageCourse(module.Course)) return Denied();
 
             int courseId = module.CourseId;
             _db.Modules.Remove(module);
@@ -355,7 +355,7 @@ namespace PathForge.Controllers
                 .Include(m => m.Course)
                 .FirstOrDefaultAsync(m => m.Id == model.ModuleId);
 
-            if (module == null || !CanManageCourse(module.Course)) return Forbid();
+            if (module == null || !CanManageCourse(module.Course)) return Denied();
 
             string fileUrl;
             long fileSize = 0;
@@ -457,6 +457,14 @@ namespace PathForge.Controllers
             await file.CopyToAsync(stream);
 
             return $"/uploads/{subfolder}/{fileName}";
+        }
+    
+        // Session-based "access denied": the app uses session auth, not ASP.NET
+        // authentication schemes, so we redirect with a message instead of Forbid().
+        private IActionResult Denied()
+        {
+            TempData["Error"] = "You do not have permission to do that.";
+            return RedirectToAction("Index", "Home");
         }
     }
 }

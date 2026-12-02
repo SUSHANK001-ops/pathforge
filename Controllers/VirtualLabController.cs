@@ -29,7 +29,7 @@ namespace PathForge.Controllers
                 .FirstOrDefaultAsync(m => m.Id == moduleId);
 
             if (module == null) return NotFound();
-            if (!CanManage(module.Course)) return Forbid();
+            if (!CanManage(module.Course)) return Denied();
 
             // One lab per module — if it already exists, edit it instead.
             if (module.Lab != null)
@@ -60,7 +60,7 @@ namespace PathForge.Controllers
                 .FirstOrDefaultAsync(m => m.Id == model.ModuleId);
 
             if (module == null) return NotFound();
-            if (!CanManage(module.Course)) return Forbid();
+            if (!CanManage(module.Course)) return Denied();
             if (!ModelState.IsValid) return View(model);
 
             // Make sure the hosting module is flagged as a Lab.
@@ -93,7 +93,7 @@ namespace PathForge.Controllers
                 .FirstOrDefaultAsync(l => l.Id == id);
 
             if (lab == null) return NotFound();
-            if (!CanManage(lab.Module.Course)) return Forbid();
+            if (!CanManage(lab.Module.Course)) return Denied();
 
             return View("Create", new VirtualLabViewModel
             {
@@ -122,7 +122,7 @@ namespace PathForge.Controllers
                 .FirstOrDefaultAsync(l => l.Id == id);
 
             if (lab == null) return NotFound();
-            if (!CanManage(lab.Module.Course)) return Forbid();
+            if (!CanManage(lab.Module.Course)) return Denied();
             if (!ModelState.IsValid) return View("Create", model);
 
             lab.Title           = model.Title;
@@ -152,7 +152,7 @@ namespace PathForge.Controllers
                 .FirstOrDefaultAsync(l => l.Id == id);
 
             if (lab == null) return NotFound();
-            if (!CanManage(lab.Module.Course)) return Forbid();
+            if (!CanManage(lab.Module.Course)) return Denied();
 
             int courseId = lab.Module.CourseId;
             _db.VirtualLabSubmissions.RemoveRange(lab.Submissions);
@@ -217,7 +217,7 @@ namespace PathForge.Controllers
 
             bool enrolled = await _db.CourseEnrolments
                 .AnyAsync(e => e.CourseId == lab.Module.CourseId && e.StudentId == userId);
-            if (!enrolled) return Forbid();
+            if (!enrolled) return Denied();
 
             // Run the automated check: every expected marker must appear
             // (case-insensitively) somewhere in the combined code.
@@ -337,6 +337,14 @@ namespace PathForge.Controllers
                 IssuedAt   = DateTime.Now
             });
             await _db.SaveChangesAsync();
+        }
+    
+        // Session-based "access denied": the app uses session auth, not ASP.NET
+        // authentication schemes, so we redirect with a message instead of Forbid().
+        private IActionResult Denied()
+        {
+            TempData["Error"] = "You do not have permission to do that.";
+            return RedirectToAction("Index", "Home");
         }
     }
 }

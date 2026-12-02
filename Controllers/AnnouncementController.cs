@@ -57,7 +57,7 @@ namespace PathForge.Controllers
 
             var course = await _db.Courses.FindAsync(courseId);
             if (course == null) return NotFound();
-            if (!CanManage(course)) return Forbid();
+            if (!CanManage(course)) return Denied();
 
             if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(body))
             {
@@ -91,7 +91,7 @@ namespace PathForge.Controllers
                 .Include(a => a.Course)
                 .FirstOrDefaultAsync(a => a.Id == id);
             if (ann == null) return NotFound();
-            if (!CanManage(ann.Course)) return Forbid();
+            if (!CanManage(ann.Course)) return Denied();
 
             int courseId = ann.CourseId;
             _db.Announcements.Remove(ann);
@@ -106,6 +106,14 @@ namespace PathForge.Controllers
             int userId  = SessionHelper.GetUserId(HttpContext);
             string role = SessionHelper.GetUserRole(HttpContext);
             return role == "Admin" || course.EducatorId == userId;
+        }
+    
+        // Session-based "access denied": the app uses session auth, not ASP.NET
+        // authentication schemes, so we redirect with a message instead of Forbid().
+        private IActionResult Denied()
+        {
+            TempData["Error"] = "You do not have permission to do that.";
+            return RedirectToAction("Index", "Home");
         }
     }
 }

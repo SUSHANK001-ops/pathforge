@@ -47,9 +47,17 @@ namespace PathForge.Controllers
             if (cert == null) return NotFound();
 
             // Only the owner or an admin may view it.
-            if (cert.StudentId != userId && role != "Admin") return Forbid();
+            if (cert.StudentId != userId && role != "Admin") return Denied();
 
             return View(cert);
+        }
+    
+        // Session-based "access denied": the app uses session auth, not ASP.NET
+        // authentication schemes, so we redirect with a message instead of Forbid().
+        private IActionResult Denied()
+        {
+            TempData["Error"] = "You do not have permission to do that.";
+            return RedirectToAction("Index", "Home");
         }
     }
 }

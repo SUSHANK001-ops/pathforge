@@ -113,13 +113,21 @@ namespace PathForge.Controllers
             string role = SessionHelper.GetUserRole(HttpContext);
 
             if (post.AuthorId != userId && role != "Admin")
-                return Forbid();
+                return Denied();
 
             int courseId = post.CourseId;
             _db.DiscussionPosts.Remove(post);
             await _db.SaveChangesAsync();
 
             return RedirectToAction("Index", new { courseId });
+        }
+    
+        // Session-based "access denied": the app uses session auth, not ASP.NET
+        // authentication schemes, so we redirect with a message instead of Forbid().
+        private IActionResult Denied()
+        {
+            TempData["Error"] = "You do not have permission to do that.";
+            return RedirectToAction("Index", "Home");
         }
     }
 }
